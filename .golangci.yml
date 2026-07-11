@@ -1,0 +1,27 @@
+# Modest linter set — catches real bugs without fighting the existing code
+# style. gofumpt is deliberately NOT enabled (gofmt only, per project
+# convention). See SPEC.md for the code's own conventions.
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - govet
+    - staticcheck
+    - errcheck
+    - unused
+    - revive
+    - misspell
+    - gosec
+
+  settings:
+    gosec:
+      excludes:
+        # G204: subprocess launched with variable — the diag runner's argv is
+        # a fixed allowlist built from validated config (SPEC.md §8), never a
+        # shell, never free-form user input.
+        - G204
+
+formatters:
+  enable:
+    - gofmt

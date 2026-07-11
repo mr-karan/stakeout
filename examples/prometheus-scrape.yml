@@ -1,0 +1,12 @@
+# Minimal Prometheus scrape config for stakeout. Merge this job into an
+# existing prometheus.yml's `scrape_configs:` list.
+scrape_configs:
+  - job_name: stakeout
+    scrape_interval: 5s
+    static_configs:
+      - targets: ["127.0.0.1:9099"]
+
+# If this Prometheus itself remote-writes upstream (e.g. to VictoriaMetrics),
+# point remote_write.queue_config at a large enough capacity/retry budget —
+# or front it with vmagent (-remoteWrite.tmpDataPath=...) — so samples
+# survive a WAN outage instead of being dropped.

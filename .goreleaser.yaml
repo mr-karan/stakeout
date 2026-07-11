@@ -1,0 +1,105 @@
+# GoReleaser v2 config for stakeout. Triggered by `.github/workflows/release.yml`
+# on `v*` tags via `goreleaser release --clean`.
+#
+# https://goreleaser.com
+
+version: 2
+
+project_name: stakeout
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: stakeout
+    main: ./cmd/stakeout
+    binary: stakeout
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+    goarch:
+      - amd64
+      - arm64
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{ .Version }} -X main.commit={{ .ShortCommit }} -X main.date={{ .Date }}
+
+archives:
+  - id: stakeout
+    formats: [tar.gz]
+    name_template: >-
+      {{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}
+    files:
+      - LICENSE
+      - README.md
+      - config.example.yaml
+
+checksum:
+  name_template: "checksums.txt"
+
+changelog:
+  sort: asc
+  use: git
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"
+      - "^ci:"
+      - "Merge pull request"
+      - "Merge branch"
+  groups:
+    - title: Features
+      regexp: '^.*?feat(\([[:word:]]+\))??!?:.+$'
+      order: 0
+    - title: "Bug fixes"
+      regexp: '^.*?fix(\([[:word:]]+\))??!?:.+$'
+      order: 1
+    - title: Others
+      order: 999
+
+dockers:
+  - id: stakeout-amd64
+    goos: linux
+    goarch: amd64
+    dockerfile: Dockerfile.release
+    use: buildx
+    image_templates:
+      - "ghcr.io/mr-karan/stakeout:{{ .Tag }}-amd64"
+    build_flag_templates:
+      - "--platform=linux/amd64"
+      - "--label=org.opencontainers.image.title={{ .ProjectName }}"
+      - "--label=org.opencontainers.image.version={{ .Version }}"
+      - "--label=org.opencontainers.image.source={{ .GitURL }}"
+      - "--label=org.opencontainers.image.licenses=MIT"
+  - id: stakeout-arm64
+    goos: linux
+    goarch: arm64
+    dockerfile: Dockerfile.release
+    use: buildx
+    image_templates:
+      - "ghcr.io/mr-karan/stakeout:{{ .Tag }}-arm64"
+    build_flag_templates:
+      - "--platform=linux/arm64"
+      - "--label=org.opencontainers.image.title={{ .ProjectName }}"
+      - "--label=org.opencontainers.image.version={{ .Version }}"
+      - "--label=org.opencontainers.image.source={{ .GitURL }}"
+      - "--label=org.opencontainers.image.licenses=MIT"
+
+docker_manifests:
+  - name_template: "ghcr.io/mr-karan/stakeout:{{ .Tag }}"
+    image_templates:
+      - "ghcr.io/mr-karan/stakeout:{{ .Tag }}-amd64"
+      - "ghcr.io/mr-karan/stakeout:{{ .Tag }}-arm64"
+  - name_template: "ghcr.io/mr-karan/stakeout:latest"
+    image_templates:
+      - "ghcr.io/mr-karan/stakeout:{{ .Tag }}-amd64"
+      - "ghcr.io/mr-karan/stakeout:{{ .Tag }}-arm64"
+
+release:
+  github:
+    owner: mr-karan
+    name: stakeout

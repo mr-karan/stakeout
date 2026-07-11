@@ -1,0 +1,139 @@
+# stakeout example configuration.
+#
+# Copy this file to config.yaml, review the targets/resolvers below (they are
+# safe public defaults — no secrets, no internal hosts), and mount it
+# read-only at /etc/stakeout/config.yaml. Every value below is written out
+# explicitly, even where it matches the built-in default, so this file
+# doubles as documentation of docs/DESIGN.md §3. Unknown keys are rejected at
+# load time (yaml.Decoder.KnownFields(true)) — typos fail fast.
+
+# Loopback-only by default; stakeout is designed to run with host networking
+# but must never be reachable off-box without an explicit opt-in (see
+# allow_non_loopback below). Default: "127.0.0.1:9099".
+listen_addr: "127.0.0.1:9099"
+
+# Set this to true to allow listen_addr to bind a non-loopback address (e.g.
+# to scrape from another host on your LAN without a sidecar proxy). There is
+# NO authentication on /metrics or /api/v1/status, so only enable this on a
+# trusted network. When true and listen_addr is non-loopback, stakeout logs a
+# WARN at startup. Default: false.
+allow_non_loopback: false
+
+# Journal, active-incident state, and diagnostics captures live here.
+# Default: "/data" (assumes a container with a mounted volume). Override to
+# something like "/var/lib/stakeout" for a bare-metal / non-containerized
+# install.
+data_dir: "/data"
+
+# debug|info|warn|error. Default: "info".
+log_level: "info"
+
+probes:
+  # ICMP-echoes the current default gateway every cycle. A gateway that never
+  # answers is excluded from classification (DESIGN.md §6.3 responsiveness
+  # gate) rather than treated as evidence of a local outage.
+  gateway:
+    enabled: true    # default true
+    interval: 5s     # default 5s
+    timeout: 2s       # default 2s
+
+  # At least 2 independent IPv4 literals required (independence requirement —
+  # a single target failing is ambiguous between "target down" and "path
+  # down"). Defaults: interval 5s, timeout 2s.
+  icmp:
+    - name: cloudflare
+      address: "1.1.1.1"
+      interval: 5s
+      timeout: 2s
+    - name: google
+      address: "8.8.8.8"
+      interval: 5s
+      timeout: 2s
+
+  # TCP connect-only probes (no data sent). Defaults: interval 15s, timeout 5s.
+  tcp:
+    - name: cloudflare-443
+      address: "1.1.1.1:443"
+      interval: 15s
+      timeout: 5s
+    - name: quad9-443
+      address: "9.9.9.9:443"
+      interval: 15s
+      timeout: 5s
+
+  # query_name default "example.com.", query_types default [A]; both are
+  # written explicitly here with AAAA added since many upstream resolvers are
+  # IPv6-capable even though stakeout's own route/ICMP probing is IPv4-only
+  # (DESIGN.md §14 assumption 3). Defaults: interval 10s, timeout 3s.
+  # At least one resolver is required, and at least one must be group=public.
+  dns:
+    query_name: "example.com."
+    query_types: ["A", "AAAA"]
+    interval: 10s
+    timeout: 3s
+    resolvers:
+      # Uncomment and adapt to add your own local/LAN resolver (e.g. a router
+      # or a self-hosted DNS filter). Give it group: local, NOT group: public
+      # — per DESIGN.md §6.3 rule 3, a "local" resolver's path is assumed to
+      # include a non-independent hop (e.g. your router, a VPN, or a tunnel),
+      # so its failures alone classify as upstream_failure targeting it,
+      # never dns_outage. dns_outage requires the public resolvers below to
+      # fail.
+      # - name: local-router
+      #   address: "192.168.1.1:53"
+      #   group: local
+      - name: cloudflare
+        address: "1.1.1.1:53"
+        group: public
+      - name: google
+        address: "8.8.8.8:53"
+        group: public
+
+  # At least 2 targets required (same independence rationale as ICMP).
+  # Redirects are never followed; TLS verification is always on. Names are
+  # suffixed -204 to stay unique across the combined icmp+tcp+https name
+  # space (the "cloudflare" name is already taken by the ICMP target above).
+  # Defaults: expect_status 204, interval 15s, timeout 5s.
+  https:
+    - name: cloudflare-204
+      url: "https://cp.cloudflare.com/generate_204"
+      expect_status: 204
+      interval: 15s
+      timeout: 5s
+    - name: gstatic-204
+      url: "https://www.gstatic.com/generate_204"
+      expect_status: 204
+      interval: 15s
+      timeout: 5s
+
+wan:
+  # 0 disables congestion_suspected entirely (DESIGN.md §6.3 rule 5) — leave
+  # at 0 until the real WAN link capacity (in Mbps) is known and filled in
+  # here. Guessing a wrong capacity produces false "congestion" hypotheses,
+  # which is worse than not classifying congestion at all. Default: 0.
+  capacity_mbps: 0
+  # Queried ONLY during diagnostics capture (never on the hot probe path),
+  # to record the current public egress IP alongside an incident. Empty
+  # disables the lookup. Default: unset (empty).
+  public_ip_url: "https://api.ipify.org"
+
+incidents:
+  evaluation_interval: 5s     # default 5s — how often the classifier runs
+  open_after_evals: 3         # default 3 — consecutive incident-severity evals before opening
+  close_after: 120s           # default 120s — sub-incident severity held this long before closing
+  window_size: 60s            # default 60s — rolling per-target evidence window (must be >= 2x the largest probe interval, i.e. >= 30s here)
+  degraded_loss_ratio: 0.05   # default 0.05 — window loss ratio that triggers "degraded"
+  incident_loss_ratio: 0.40   # default 0.40 — window loss ratio that escalates congestion to incident severity
+  elevated_rtt: 150ms         # default 150ms — median window RTT threshold for congestion evidence
+  congestion_util: 0.70       # default 0.70 — throughput/capacity ratio required before congestion is even considered
+
+diagnostics:
+  enabled: true          # default true
+  mtr_target: "1.1.1.1"  # default "1.1.1.1" — IPv4 literal only, used for mtr/traceroute captures
+  max_per_incident: 3    # default 3 — diagnostics captures per incident before further triggers are skipped
+  timeout: 60s           # default 60s — hard deadline for one capture (netstate + mtr/traceroute + optional public IP lookup)
+  max_output_kb: 256     # default 256 — per-stream (stdout/stderr) cap on captured mtr/traceroute output
+
+retention:
+  max_age_days: 180  # default 180 — closed incidents older than this are pruned
+  max_total_mb: 512  # default 512 — oldest-first pruning once total journal size exceeds this

@@ -1,0 +1,15 @@
+# Runtime-only image used by GoReleaser (.goreleaser.yaml `dockers:`). The
+# binary is built by `goreleaser build` beforehand and placed into this
+# build's context as `stakeout` — this Dockerfile never runs `go build` itself.
+# For a local `docker build .` from source, see ./Dockerfile instead.
+FROM alpine:3.22
+
+# ca-certificates: TLS verification for the HTTPS prober and public-IP lookup.
+# mtr: on-incident diagnostics (SPEC.md §8); busybox in this base image
+# already provides `traceroute` as the fallback when mtr is unavailable.
+RUN apk add --no-cache ca-certificates mtr
+
+COPY stakeout /usr/local/bin/stakeout
+
+ENTRYPOINT ["/usr/local/bin/stakeout"]
+CMD ["-config", "/etc/stakeout/config.yaml"]
