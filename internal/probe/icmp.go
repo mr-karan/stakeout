@@ -121,18 +121,18 @@ func (e *echoSocket) echo(ctx context.Context, dst netip.Addr) (time.Duration, s
 		deadline = time.Now().Add(5 * time.Second)
 	}
 	if err := conn.SetDeadline(deadline); err != nil {
-		e.closeLocked()
+		_ = e.closeLocked() // already returning err; the socket is being torn down anyway
 		return 0, ErrOther
 	}
 
 	// Abort the pending read promptly if ctx is cancelled before the
 	// deadline (e.g. shutdown), without blocking on it in the common case.
-	stop := context.AfterFunc(ctx, func() { conn.SetReadDeadline(time.Now()) })
+	stop := context.AfterFunc(ctx, func() { _ = conn.SetReadDeadline(time.Now()) })
 	defer stop()
 
 	start := time.Now()
 	if _, err := conn.WriteTo(wb, &net.IPAddr{IP: dst.AsSlice()}); err != nil {
-		e.closeLocked()
+		_ = e.closeLocked() // already returning err; the socket is being torn down anyway
 		if isTimeoutErr(err) {
 			return 0, ErrTimeout
 		}
@@ -146,7 +146,7 @@ func (e *echoSocket) echo(ctx context.Context, dst netip.Addr) (time.Duration, s
 			if isTimeoutErr(err) {
 				return 0, ErrTimeout
 			}
-			e.closeLocked()
+			_ = e.closeLocked() // already returning err; the socket is being torn down anyway
 			return 0, ErrOther
 		}
 		rtt := time.Since(start)
@@ -158,7 +158,10 @@ func (e *echoSocket) echo(ctx context.Context, dst netip.Addr) (time.Duration, s
 		switch rm.Type {
 		case ipv4.ICMPTypeEchoReply:
 			body, ok := rm.Body.(*icmp.Echo)
-			if !ok || body.ID != e.id || uint16(body.Seq) != uint16(seq) {
+			// Truncation is intentional: ICMP's wire Seq field is 16 bits, so
+			// comparing the low 16 bits of both sides is the correct match,
+			// not an overflow bug.
+			if !ok || body.ID != e.id || uint16(body.Seq) != uint16(seq) { //nolint:gosec // G115: intentional 16-bit wraparound comparison, see above
 				continue // not our echo; another prober or a stray reply
 			}
 			return rtt, ErrNone

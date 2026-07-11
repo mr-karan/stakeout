@@ -46,11 +46,11 @@ func waitUntil(t *testing.T, deadline time.Duration, cond func() bool) {
 func TestScheduler_NoGoroutineLeaks(t *testing.T) {
 	var calls atomic.Int64
 	probers := []Prober{
-		newFakeProber("a", 5*time.Millisecond, func(ctx context.Context) Result {
+		newFakeProber("a", 5*time.Millisecond, func(_ context.Context) Result {
 			calls.Add(1)
 			return Result{Family: FamilyICMP, Target: "a"}
 		}),
-		newFakeProber("b", 5*time.Millisecond, func(ctx context.Context) Result {
+		newFakeProber("b", 5*time.Millisecond, func(_ context.Context) Result {
 			calls.Add(1)
 			return Result{Family: FamilyICMP, Target: "b"}
 		}),
@@ -84,12 +84,12 @@ func TestScheduler_SlowProberDoesNotBlockOthers(t *testing.T) {
 	block := make(chan struct{})
 
 	probers := []Prober{
-		newFakeProber("slow", 5*time.Millisecond, func(ctx context.Context) Result {
+		newFakeProber("slow", 5*time.Millisecond, func(_ context.Context) Result {
 			slowCalls.Add(1)
 			<-block
 			return Result{Family: FamilyICMP, Target: "slow"}
 		}),
-		newFakeProber("fast", 5*time.Millisecond, func(ctx context.Context) Result {
+		newFakeProber("fast", 5*time.Millisecond, func(_ context.Context) Result {
 			fastCalls.Add(1)
 			return Result{Family: FamilyICMP, Target: "fast"}
 		}),
@@ -127,7 +127,7 @@ func TestScheduler_OverrunSkipsTicks(t *testing.T) {
 	var maxConcurrent atomic.Int64
 
 	probers := []Prober{
-		newFakeProber("overrun", interval, func(ctx context.Context) Result {
+		newFakeProber("overrun", interval, func(_ context.Context) Result {
 			calls.Add(1)
 			n := concurrent.Add(1)
 			for {

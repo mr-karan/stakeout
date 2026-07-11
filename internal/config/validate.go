@@ -306,26 +306,26 @@ func validateWAN(c *errCollector, w WAN) {
 }
 
 func largestProbeInterval(cfg *Config) time.Duration {
-	max := cfg.Probes.Gateway.Interval
+	largest := cfg.Probes.Gateway.Interval
 	for _, t := range cfg.Probes.ICMP {
-		if t.Interval > max {
-			max = t.Interval
+		if t.Interval > largest {
+			largest = t.Interval
 		}
 	}
 	for _, t := range cfg.Probes.TCP {
-		if t.Interval > max {
-			max = t.Interval
+		if t.Interval > largest {
+			largest = t.Interval
 		}
 	}
-	if cfg.Probes.DNS.Interval > max {
-		max = cfg.Probes.DNS.Interval
+	if cfg.Probes.DNS.Interval > largest {
+		largest = cfg.Probes.DNS.Interval
 	}
 	for _, t := range cfg.Probes.HTTPS {
-		if t.Interval > max {
-			max = t.Interval
+		if t.Interval > largest {
+			largest = t.Interval
 		}
 	}
-	return max
+	return largest
 }
 
 func validateIncidents(c *errCollector, i Incidents, maxProbeInterval time.Duration) {

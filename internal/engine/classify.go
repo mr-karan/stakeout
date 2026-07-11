@@ -83,7 +83,7 @@ func classify(v view, cfg config.Incidents, capacityMbps float64) verdict {
 	dnsPublicAllFailing := familyFailingAll(v.DNSPublic, cfg)
 	dnsLocalAllFailing := familyFailingAll(v.DNSLocal, cfg)
 	icmpHardCount := countHardFailing(v.ICMP, cfg)
-	ctrlsHealthy := controlsHealthy(v, cfg)
+	ctrlsHealthy := controlsHealthy(v)
 
 	// Rule 1: local_network.
 	if !v.LinkUp {
@@ -417,7 +417,7 @@ func countHardFailing(list []targetView, cfg config.Incidents) int {
 
 // majoritySucceeding reports whether a strict majority of the family's
 // targets are currently succeeding (fail streak 0).
-func majoritySucceeding(list []targetView, cfg config.Incidents) bool {
+func majoritySucceeding(list []targetView) bool {
 	if len(list) == 0 {
 		return false
 	}
@@ -433,15 +433,15 @@ func majoritySucceeding(list []targetView, cfg config.Incidents) bool {
 // controlsHealthy implements SPEC §6.3's "controls healthy" definition:
 // ≥2 of {icmp family, tcp family, https family} have a majority of targets
 // succeeding.
-func controlsHealthy(v view, cfg config.Incidents) bool {
+func controlsHealthy(v view) bool {
 	n := 0
-	if majoritySucceeding(v.ICMP, cfg) {
+	if majoritySucceeding(v.ICMP) {
 		n++
 	}
-	if majoritySucceeding(v.TCP, cfg) {
+	if majoritySucceeding(v.TCP) {
 		n++
 	}
-	if majoritySucceeding(v.HTTPS, cfg) {
+	if majoritySucceeding(v.HTTPS) {
 		n++
 	}
 	return n >= 2

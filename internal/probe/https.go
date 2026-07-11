@@ -207,8 +207,5 @@ func isTLSError(err error) bool {
 		return true
 	}
 	var certInvalidErr x509.CertificateInvalidError
-	if errors.As(err, &certInvalidErr) {
-		return true
-	}
-	return false
+	return errors.As(err, &certInvalidErr)
 }

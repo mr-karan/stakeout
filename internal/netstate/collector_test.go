@@ -272,7 +272,7 @@ func TestCollector_MissingStatisticsFile_KeepsPreviousAndFiresHook(t *testing.T)
 	prev := c.Snapshot()
 
 	var fired int
-	c.SetFailureHook(func(kind string) { fired++ })
+	c.SetFailureHook(func(_ string) { fired++ })
 
 	// Remove one statistics file; route parsing still succeeds but counter
 	// collection fails, so the whole collect must fail atomically.

@@ -75,7 +75,7 @@ func TestHTTPS_ExpectedStatus(t *testing.T) {
 }
 
 func TestHTTPS_WrongStatus(t *testing.T) {
-	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(200)
 	}))
 	defer srv.Close()
@@ -107,7 +107,7 @@ func TestHTTPS_TLSFailure(t *testing.T) {
 	}
 	defer ln.Close()
 	go func() {
-		_ = http.Serve(ln, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = http.Serve(ln, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.Write([]byte("not tls"))
 		}))
 	}()

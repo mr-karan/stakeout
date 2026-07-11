@@ -641,7 +641,7 @@ incidents/<id>/                       diag captures (diag-1.json, diag-1-mtr.txt
 incidents/closed.jsonl                one summary line per closed incident (for RecentIncidents)
 ```
 
-Rules: `Open` creates dirs `0755`; corrupt `active.json` → log error, rename
+Rules: `Open` creates dirs `0750`; corrupt `active.json` → log error, rename
 to `active.json.corrupt`, return nil (never crash-loop on bad state).
 `Prune` deletes `<id>.jsonl` + `<id>/` for incidents whose close time exceeds
 `max_age_days`, then oldest-first until total ≤ `max_total_mb`; NEVER touches

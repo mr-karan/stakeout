@@ -274,12 +274,12 @@ type rejectingCase struct {
 	contains string
 }
 
-func replaceOnce(t *testing.T, yaml, old, new string) string {
+func replaceOnce(t *testing.T, yaml, old, replacement string) string {
 	t.Helper()
 	if !strings.Contains(yaml, old) {
 		t.Fatalf("test fixture bug: %q not found in base YAML", old)
 	}
-	return strings.Replace(yaml, old, new, 1)
+	return strings.Replace(yaml, old, replacement, 1)
 }
 
 func TestLoad_ValidationRules(t *testing.T) {

@@ -21,7 +21,40 @@ linters:
         # a fixed allowlist built from validated config (SPEC.md §8), never a
         # shell, never free-form user input.
         - G204
+        # G304: file inclusion via variable. Every flagged path is either the
+        # config file path given on the command line, or built from
+        # validated config (journal's data_dir) / from local kernel state
+        # (netstate's /proc and /sys reads) — never from user or network
+        # input. See SPEC.md §3, §5, §7.
+        - G304
+  exclusions:
+    rules:
+      # Deliberate ignores in test helpers/servers (defer Close on throwaway
+      # listeners/sockets, fire-and-forget ActivateAndServe, world-readable
+      # fixture files) are idiomatic and not worth the noise.
+      - path: _test\.go
+        linters:
+          - errcheck
+          - gosec
+      # revive's package-comments and exported checks demand a doc comment on
+      # every exported type/const/method (including one-line interface
+      # accessors like Family()/Target()/Interval()) and that every file's
+      # leading comment read "Package X ...", even on non-doc implementation
+      # note headers. Both conflict with this codebase's comment philosophy
+      # (comments only where code can't speak); every package already has one
+      # real doc comment. Scoped by text so revive's other default rules
+      # (unused-parameter, redefines-builtin-id, etc.) stay active.
+      - linters:
+          - revive
+        text: '^(exported|package-comments):'
 
 formatters:
   enable:
     - gofmt
+
+issues:
+  # Defaults cap output at 50 issues per linter and dedup near-identical
+  # messages after 3; both can silently hide real findings behind others.
+  # We want every issue surfaced, always.
+  max-issues-per-linter: 0
+  max-same-issues: 0

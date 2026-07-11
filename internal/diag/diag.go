@@ -188,7 +188,7 @@ func (r *Runner) writeSnapshot(ctx context.Context, path string, ev incident.Evi
 		r.m.IncDiagFailure("snapshot_write")
 		return false
 	}
-	if err := os.WriteFile(path, data, 0o644); err != nil {
+	if err := os.WriteFile(path, data, 0o600); err != nil {
 		r.logger.Warn("diag: write snapshot failed", "path", path, "error", err)
 		r.m.IncDiagFailure("snapshot_write")
 		return false
@@ -222,7 +222,7 @@ func (r *Runner) fetchPublicIP(ctx context.Context) *publicIPResult {
 		r.m.IncDiagFailure("public_ip")
 		return &publicIPResult{Error: err.Error()}
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, publicIPBodyCap))
 	if err != nil {
@@ -286,10 +286,10 @@ func (r *Runner) runTrace(ctx context.Context, path string) bool {
 		out.WriteString(stderr.buf.String())
 	}
 	if runErr != nil {
-		out.WriteString(fmt.Sprintf("\n--- exit ---\n%v\n", runErr))
+		fmt.Fprintf(&out, "\n--- exit ---\n%v\n", runErr)
 	}
 
-	if err := os.WriteFile(path, []byte(out.String()), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(out.String()), 0o600); err != nil {
 		r.logger.Warn("diag: writing trace output failed", "path", path, "error", err)
 		r.m.IncDiagFailure("mtr")
 		return false

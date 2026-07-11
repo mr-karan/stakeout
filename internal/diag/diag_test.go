@@ -281,7 +281,7 @@ func TestCapture_SeqExceedsMaxRefused(t *testing.T) {
 }
 
 func TestCapture_PublicIPFetch_Success(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte("203.0.113.42\n"))
 	}))
 	defer srv.Close()
@@ -307,7 +307,7 @@ func TestCapture_PublicIPFetch_Success(t *testing.T) {
 }
 
 func TestCapture_PublicIPFetch_InvalidBodyRecordsErrorAndCounts(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte("<html>not an ip</html>"))
 	}))
 	defer srv.Close()

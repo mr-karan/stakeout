@@ -136,7 +136,7 @@ func TestDNS_TruncationRetriesOverTCP(t *testing.T) {
 }
 
 func TestDNS_Timeout(t *testing.T) {
-	addr, shutdown := newTestDNSServer(t, func(w dns.ResponseWriter, r *dns.Msg) {
+	addr, shutdown := newTestDNSServer(t, func(_ dns.ResponseWriter, _ *dns.Msg) {
 		// Never respond.
 	})
 	defer shutdown()

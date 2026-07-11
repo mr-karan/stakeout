@@ -88,5 +88,7 @@ func jitterFor(target string, interval time.Duration) time.Duration {
 	}
 	h := fnv.New64a()
 	_, _ = h.Write([]byte(target))
-	return time.Duration(h.Sum64() % uint64(interval))
+	// interval > 0 is checked above, so this uint64->int64 round trip through
+	// % never exceeds interval and can't overflow back into negative.
+	return time.Duration(h.Sum64() % uint64(interval)) //nolint:gosec // G115: bounded by interval, see above
 }

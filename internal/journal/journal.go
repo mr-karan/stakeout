@@ -43,7 +43,7 @@ type Journal struct {
 	mu sync.Mutex
 }
 
-// Open creates the journal's directory layout (0755) under dataDir and
+// Open creates the journal's directory layout (0750) under dataDir and
 // returns a ready-to-use Journal. It never touches active.json.
 func Open(dataDir string, ret config.Retention, logger *slog.Logger) (*Journal, error) {
 	if logger == nil {
@@ -51,7 +51,7 @@ func Open(dataDir string, ret config.Retention, logger *slog.Logger) (*Journal, 
 	}
 	j := &Journal{dataDir: dataDir, ret: ret, logger: logger}
 	for _, dir := range []string{j.stateDir(), j.incidentsDir()} {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
+		if err := os.MkdirAll(dir, 0o750); err != nil {
 			return nil, fmt.Errorf("journal: creating %s: %w", dir, err)
 		}
 	}
@@ -70,7 +70,7 @@ func (j *Journal) eventPath(id string) string {
 // captures for incident id are written into.
 func (j *Journal) IncidentDir(id string) string {
 	dir := filepath.Join(j.incidentsDir(), id)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
 		j.logger.Error("journal: creating incident directory", "incident_id", id, "err", err)
 	}
 	return dir
@@ -290,7 +290,7 @@ func (j *Journal) incidentSize(id string) int64 {
 		total += fi.Size()
 	}
 	dir := filepath.Join(j.incidentsDir(), id)
-	_ = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+	_ = filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return nil //nolint:nilerr // best-effort size accounting; skip unreadable entries
 		}
@@ -324,11 +324,11 @@ func appendLine(path string, v any) error {
 	}
 	data = append(data, '\n')
 
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		return fmt.Errorf("journal: opening %s: %w", path, err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }() // fsynced below; a Close error here can't lose data already on disk
 
 	if _, err := f.Write(data); err != nil {
 		return fmt.Errorf("journal: writing %s: %w", path, err)
@@ -345,14 +345,14 @@ func writeFileAtomic(path string, data []byte) error {
 		return fmt.Errorf("journal: creating temp file in %s: %w", dir, err)
 	}
 	tmpPath := tmp.Name()
-	defer os.Remove(tmpPath) // no-op once the rename below succeeds
+	defer func() { _ = os.Remove(tmpPath) }() // no-op once the rename below succeeds
 
 	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
+		_ = tmp.Close() // already returning the write error; nothing left to lose
 		return fmt.Errorf("journal: writing temp file: %w", err)
 	}
 	if err := tmp.Sync(); err != nil {
-		tmp.Close()
+		_ = tmp.Close() // already returning the sync error; nothing left to lose
 		return fmt.Errorf("journal: fsyncing temp file: %w", err)
 	}
 	if err := tmp.Close(); err != nil {
@@ -363,7 +363,7 @@ func writeFileAtomic(path string, data []byte) error {
 	}
 	if d, err := os.Open(dir); err == nil {
 		_ = d.Sync() // best-effort: durability of the rename itself
-		d.Close()
+		_ = d.Close()
 	}
 	return nil
 }

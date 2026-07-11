@@ -179,7 +179,7 @@ func readDefaultRoute(path string) (gw netip.Addr, iface string, hasRoute bool, 
 	if err != nil {
 		return netip.Addr{}, "", false, fmt.Errorf("open %s: %w", path, err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	type candidate struct {
 		iface  string

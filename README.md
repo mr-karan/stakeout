@@ -1,6 +1,17 @@
-# stakeout
+<h1 align="center">stakeout</h1>
 
-**a stakeout on your home internet — it watches, records, and keeps the evidence.**
+<p align="center"><b>a stakeout on your home internet — it watches, records, and keeps the evidence.</b></p>
+
+<p align="center">
+  <a href="https://goreportcard.com/report/github.com/mr-karan/stakeout"><img src="https://goreportcard.com/badge/github.com/mr-karan/stakeout" alt="Go Report Card"></a>
+  <a href="https://github.com/mr-karan/stakeout/actions/workflows/ci.yml"><img src="https://github.com/mr-karan/stakeout/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/mr-karan/stakeout/releases/latest"><img src="https://img.shields.io/github/v/release/mr-karan/stakeout" alt="Latest release"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/github/license/mr-karan/stakeout" alt="License: MIT"></a>
+</p>
+
+<p align="center">
+  <img src="docs/images/dashboard.png" width="900" alt="stakeout's Grafana dashboard: WAN health state, availability, per-target RTT and packet loss, DNS resolution timing, HTTPS phase breakdown, and an incident timeline — captured from a live deployment">
+</p>
 
 `stakeout` is a self-hosted agent that runs inside your home network and
 continuously probes your LAN gateway, WAN, DNS resolvers, and HTTPS paths. When
@@ -11,11 +22,6 @@ into an evidence-backed hypothesis (`wan_outage`, `dns_outage`,
 durable incident journal with bounded on-incident diagnostics (`mtr`, route/
 interface/WAN-IP snapshots). It never asserts "your ISP is at fault" — it
 hands you the evidence so your ISP ticket writes itself.
-
-[![Go Report Card](https://goreportcard.com/badge/github.com/mr-karan/stakeout)](https://goreportcard.com/report/github.com/mr-karan/stakeout)
-[![CI](https://github.com/mr-karan/stakeout/actions/workflows/ci.yml/badge.svg)](https://github.com/mr-karan/stakeout/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/mr-karan/stakeout)](https://github.com/mr-karan/stakeout/releases/latest)
-[![License](https://img.shields.io/github/license/mr-karan/stakeout)](./LICENSE)
 
 ## Why stakeout?
 
@@ -82,8 +88,10 @@ docker run -d \
   ghcr.io/mr-karan/stakeout:latest
 ```
 
-`--network host` is required so `stakeout` can inspect your host's real default
-route and interface counters. `NET_RAW` is required for raw ICMP sockets.
+> [!NOTE]
+> `--network host` is required so `stakeout` can inspect your host's real
+> default route and interface counters. `NET_RAW` is the *only* capability it
+> needs — everything else is dropped.
 
 ### Docker Compose
 
@@ -97,8 +105,10 @@ docker compose up -d
 
 ### Bare metal + systemd
 
-Download a release binary, drop your config at `/etc/stakeout/config.yaml`, and
-install [`examples/stakeout.service`](examples/stakeout.service):
+Download a [release binary](https://github.com/mr-karan/stakeout/releases/latest)
+(or `go install github.com/mr-karan/stakeout/cmd/stakeout@latest`), drop your
+config at `/etc/stakeout/config.yaml`, and install
+[`examples/stakeout.service`](examples/stakeout.service):
 
 ```bash
 sudo cp stakeout /usr/local/bin/stakeout
@@ -143,11 +153,13 @@ The most important knobs:
 | `retention.max_total_mb` | `512` | Oldest-first pruning once journal size exceeds this. |
 | `allow_non_loopback` | `false` | Refuse a non-loopback `listen_addr` unless explicitly set `true`. |
 
-`listen_addr` defaults to `127.0.0.1:9099` and stays loopback-only by design
-— the HTTP API has no authentication (see
-[docs/faq.md](docs/faq.md#why-loopback-only-by-default)). Setting
-`allow_non_loopback: true` exposes unauthenticated metrics and incident
-evidence on the network; only do this behind your own reverse proxy/firewall.
+> [!WARNING]
+> `listen_addr` defaults to `127.0.0.1:9099` and stays loopback-only by
+> design — the HTTP API has no authentication (see
+> [docs/faq.md](docs/faq.md#why-loopback-only-by-default)). Setting
+> `allow_non_loopback: true` exposes unauthenticated metrics and incident
+> evidence on the network; only do this behind your own reverse proxy or
+> firewall.
 
 See [`docs/configuration.md`](docs/configuration.md) for every key, its type,
 valid range, and tuning guidance.
@@ -165,12 +177,12 @@ All other methods on these paths return `405`. See
 
 ## Grafana
 
-A ready-made dashboard is included at
+The dashboard shown at the top of this page is included at
 [`examples/grafana-dashboard.json`](examples/grafana-dashboard.json) — import
-it and point it at your Prometheus/VictoriaMetrics data source.
-
-![dashboard](docs/images/dashboard.png)
-<!-- TODO: add screenshot -->
+it and pick your Prometheus/VictoriaMetrics data source when prompted. Pair it
+with the scrape configs in [`examples/`](examples/) (including a vmagent setup
+whose disk-backed remote-write buffers through the very WAN outages `stakeout`
+records).
 
 ## How classification works
 
