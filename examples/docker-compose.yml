@@ -1,0 +1,37 @@
+# Recommended deployment. Copy this file (and config.example.yaml as
+# config.yaml) next to each other, review config.yaml, then `docker compose
+# up -d`.
+services:
+  stakeout:
+    # Pin a specific tag in production, e.g. ghcr.io/mr-karan/stakeout:v0.1.0 —
+    # `:latest` here is for quick evaluation only.
+    image: ghcr.io/mr-karan/stakeout:latest
+    container_name: stakeout
+    restart: unless-stopped
+    stop_grace_period: 30s
+
+    # Required to see the host's real default route/interface, not a
+    # container's own.
+    network_mode: host
+
+    # Only elevated capability needed is raw ICMP sockets (echo probes + mtr).
+    cap_drop: [ALL]
+    cap_add: [NET_RAW]
+    security_opt:
+      - no-new-privileges:true
+
+    read_only: true
+    tmpfs:
+      - /tmp
+
+    volumes:
+      - ./config.yaml:/etc/stakeout/config.yaml:ro
+      # Host directory for the incident journal + diagnostics captures.
+      - ./data:/data
+
+    healthcheck:
+      test: ["CMD", "stakeout", "-healthcheck", "-config", "/etc/stakeout/config.yaml"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s

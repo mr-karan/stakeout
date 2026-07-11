@@ -1,0 +1,45 @@
+# systemd unit for a bare-metal (non-container) deployment of stakeout.
+#
+# Setup:
+#   1. Create a dedicated, unprivileged user:
+#        useradd --system --no-create-home --shell /usr/sbin/nologin stakeout
+#   2. Build/install the binary to /usr/local/bin/stakeout (see .goreleaser.yaml
+#      for release archives, or `go build ./cmd/stakeout`).
+#   3. Install this file to /etc/systemd/system/stakeout.service.
+#   4. Copy config.example.yaml to /etc/stakeout/config.yaml, and set
+#      `data_dir: /var/lib/stakeout` in it (StateDirectory below creates and
+#      owns that path for the service user).
+#   5. systemctl daemon-reload && systemctl enable --now stakeout
+#
+[Unit]
+Description=stakeout - WAN-quality monitoring agent
+Documentation=https://github.com/mr-karan/stakeout
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=stakeout
+Group=stakeout
+ExecStart=/usr/local/bin/stakeout -config /etc/stakeout/config.yaml
+Restart=on-failure
+RestartSec=5s
+
+# Raw ICMP sockets without running as root.
+AmbientCapabilities=CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_RAW
+
+# Hardening.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+# Creates/owns /var/lib/stakeout (mode 0750, owned by User=/Group=) and removes
+# it on `systemctl disable`; ReadWritePaths grants the one exception needed
+# under an otherwise read-only ProtectSystem=strict.
+StateDirectory=stakeout
+ReadWritePaths=/var/lib/stakeout
+
+[Install]
+WantedBy=multi-user.target
